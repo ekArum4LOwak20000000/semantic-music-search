@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>Semantic Musician Search Engine</title>
+
+<style>
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #f0f2f5;
+  margin: 0;
+  padding: 40px 20px;
+}
+
+.container {
+  max-width: 700px;
+  margin: 0 auto;
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+}
+
+h1 {
+  color: #1a73e8;
+  margin-top: 0;
+}
+
+.subtitle {
+  color: #666;
+  margin-bottom: 25px;
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 8px;
+  border: 2px solid #ddd;
+}
+
+button {
+  padding: 12px 25px;
+  background: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.result-card {
+  display: none;
+  margin-top: 25px;
+}
+
+.thumb {
+  text-align: center;
+}
+
+.thumb img {
+  max-width: 220px;
+  border-radius: 8px;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+}
+
+.row {
+  margin: 8px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🎵 Musician Semantic Search</h1>
+<p class="subtitle">Mengambil Linked Data real-time dari DBpedia</p>
+
+<div class="search-box">
+<input id="searchInput" value="Queen" placeholder="Masukkan nama band/musisi (English)">
+<button onclick="fetchData()">Cari Data</button>
+</div>
+
+<div id="resultArea" class="result-card">
+
+<div class="thumb">
+<img id="resImg">
+</div>
+
+<div class="row"><b>Nama Band:</b> <span id="resName"></span></div>
+<div class="row"><b>Deskripsi:</b> <span id="resAbstract"></span></div>
+<div class="row"><b>Genre:</b> <span id="resGenre"></span></div>
+<div class="row"><b>Kota Asal:</b> <span id="resTown"></span></div>
+<div class="row"><b>Tahun Aktif:</b> <span id="resYear"></span></div>
+
+</div>
+
+</div>
+
+<script>
+function fetchData(){
+
+  const inputRaw = document.getElementById('searchInput').value.trim();
+
+  let formattedInput = inputRaw
+  .split(' ')
+  .map(w => w.charAt(0).toUpperCase()+w.slice(1).toLowerCase())
+  .join('_');
+
+  const sparqlQuery = `
+  PREFIX dbo: <http://dbpedia.org/ontology/>
+  PREFIX dbr: <http://dbpedia.org/resource/>
+  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+  SELECT ?label ?abstract ?genreName ?townName ?year ?img
+  WHERE {
+
+    BIND(dbr:${formattedInput} AS ?band)
+
+    ?band rdf:type dbo:Band .
+    ?band rdfs:label ?label .
+    FILTER(lang(?label)='en')
+
+    OPTIONAL { ?band dbo:abstract ?abstract FILTER(lang(?abstract)='en') }
+
+    OPTIONAL {
+      ?band dbo:genre ?genre .
+      ?genre rdfs:label ?genreName .
+      FILTER(lang(?genreName)='en')
+    }
+
+    OPTIONAL {
+      ?band dbo:hometown ?town .
+      ?town rdfs:label ?townName .
+      FILTER(lang(?townName)='en')
+    }
+
+    OPTIONAL { ?band dbo:activeYearsStartYear ?year }
+    OPTIONAL { ?band dbo:thumbnail ?img }
+
+  }
+  LIMIT 1
+  `;
+
+  const url = "https://dbpedia.org/sparql?query="+encodeURIComponent(sparqlQuery)+"&format=json";
+
+  fetch(url)
+  .then(r=>r.json())
+  .then(data=>{
+
+    const item = data.results.bindings[0];
+
+    document.getElementById('resName').innerText = item.label?.value || "-";
+    document.getElementById('resAbstract').innerText = item.abstract?.value || "-";
+    document.getElementById('resGenre').innerText = item.genreName?.value || "-";
+    document.getElementById('resTown').innerText = item.townName?.value || "-";
+    document.getElementById('resYear').innerText = item.year?.value || "-";
+    document.getElementById('resImg').src = item.img?.value || "";
+
+    document.getElementById('resultArea').style.display="block";
+
+  });
+}
+
+window.onload = fetchData;
+</script>
+
+</body>
+</html>
